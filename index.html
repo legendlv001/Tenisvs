@@ -1,0 +1,556 @@
+
+
+
+HTML icon
+tenis-motion
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Tenis Motion - TV & HP Controller</title>
+    <!-- Library PeerJS untuk koneksi real-time HP <-> TV tanpa server -->
+    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+    <!-- Library Generate QR Code untuk layar TV -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <!-- Library Scan QR Code lewat kamera HP -->
+    <script src="https://unpkg.com/html5-qrcode"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        }
+        body {
+            background: radial-gradient(circle at top, #1b2838 0%, #0f151d 100%);
+            color: #ffffff;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            text-align: center;
+        }
+        .container {
+            width: 100%;
+            max-width: 720px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 20px;
+            padding: 30px 20px;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.4);
+        }
+        .hidden {
+            display: none !important;
+        }
+        h1 {
+            font-size: 2.2rem;
+            margin-bottom: 10px;
+            letter-spacing: 1px;
+        }
+        h2 {
+            font-size: 1.6rem;
+            margin-bottom: 12px;
+        }
+        p {
+            color: #b0bec5;
+            margin-bottom: 20px;
+            line-height: 1.5;
+        }
+        .btn-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            justify-content: center;
+            margin-top: 15px;
+        }
+        button {
+            padding: 16px 28px;
+            font-size: 1.1rem;
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+            font-weight: 700;
+            color: #fff;
+            transition: transform 0.15s ease, opacity 0.15s ease;
+            min-width: 220px;
+        }
+        button:active {
+            transform: scale(0.96);
+        }
+        .btn-tv {
+            background: linear-gradient(135deg, #2e7d32, #43a047);
+            box-shadow: 0 6px 20px rgba(67, 160, 71, 0.35);
+        }
+        .btn-hp {
+            background: linear-gradient(135deg, #1565c0, #1e88e5);
+            box-shadow: 0 6px 20px rgba(30, 136, 229, 0.35);
+        }
+        .btn-warning {
+            background: linear-gradient(135deg, #ef6c00, #fb8c00);
+            box-shadow: 0 6px 20px rgba(251, 140, 0, 0.35);
+        }
+        input {
+            width: 100%;
+            max-width: 320px;
+            padding: 14px 16px;
+            font-size: 1.1rem;
+            border-radius: 10px;
+            border: 2px solid rgba(255, 255, 255, 0.15);
+            background: rgba(0, 0, 0, 0.3);
+            color: #fff;
+            margin-bottom: 12px;
+            text-align: center;
+            outline: none;
+        }
+        input:focus {
+            border-color: #42a5f5;
+        }
+        #room-code-display {
+            font-size: 2.5rem;
+            font-weight: 800;
+            color: #ffd54f;
+            letter-spacing: 4px;
+            background: rgba(0, 0, 0, 0.35);
+            padding: 10px 24px;
+            border-radius: 12px;
+            display: inline-block;
+            margin: 10px 0;
+            border: 1px dashed rgba(255, 213, 79, 0.5);
+        }
+        #qrcode {
+            background: #ffffff;
+            padding: 16px;
+            border-radius: 16px;
+            display: inline-block;
+            margin: 15px auto;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+        }
+        .player-list-box {
+            margin-top: 20px;
+            text-align: left;
+            max-width: 480px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+        .player-card {
+            background: rgba(255, 255, 255, 0.08);
+            border-left: 5px solid #4caf50;
+            padding: 14px 18px;
+            border-radius: 10px;
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 1.1rem;
+        }
+        .badge {
+            background: #4caf50;
+            color: #fff;
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: bold;
+        }
+        #swing-arena {
+            margin-top: 25px;
+            padding: 25px;
+            border-radius: 16px;
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        #racket-visual {
+            width: 140px;
+            height: 140px;
+            margin: 0 auto 15px auto;
+            border-radius: 50%;
+            background: #263238;
+            border: 6px solid #546e7a;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 3.5rem;
+            transition: transform 0.15s cubic-bezier(0.175, 0.885, 0.32, 1.275), background 0.15s;
+        }
+        .swing-hit {
+            transform: scale(1.25) rotate(-25deg);
+            background: #e65100 !important;
+            border-color: #ffb74d !important;
+        }
+        #reader {
+            width: 100%;
+            max-width: 320px;
+            margin: 15px auto;
+            border-radius: 12px;
+            overflow: hidden;
+        }
+        .status-pill {
+            display: inline-block;
+            padding: 6px 14px;
+            border-radius: 20px;
+            background: rgba(76, 175, 80, 0.2);
+            color: #81c784;
+            font-size: 0.9rem;
+            margin-bottom: 15px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <!-- 1. HALAMAN PILIH PERAN (LOGIN) -->
+        <div id="role-selection">
+            <h1>🎾 TENIS MOTION</h1>
+            <p>Ubah layar TV menjadi lapangan tenis dan HP kamu menjadi raket sensor gerak.</p>
+            <div class="btn-group">
+                <button class="btn-tv" onclick="startTV()">📺 Layar TV (Host)</button>
+                <button class="btn-hp" onclick="startMobile()">📱 Kontroler HP (Client)</button>
+            </div>
+        </div>
+
+        <!-- 2. TAMPILAN TV (HOST) -->
+        <div id="tv-view" class="hidden">
+            <div class="status-pill">● Mode Layar TV Aktif</div>
+            <h2>Lobby Room Tenis</h2>
+            <p>Scan QR Code dari kamera HP atau masukkan kode room di bawah ini:</p>
+            
+            <div id="room-code-display">MEMUAT...</div>
+            <br>
+            <div id="qrcode"></div>
+            
+            <div class="player-list-box">
+                <h3 style="margin-bottom: 10px; font-size: 1.1rem; color: #cfd8dc;">Pemain Bergabung:</h3>
+                <div id="player-list">
+                    <p style="font-size: 0.95rem; color: #78909c;">Menunggu pemain terhubung dari HP...</p>
+                </div>
+            </div>
+
+            <!-- Area Visualisasi Ayunan Raket di TV -->
+            <div id="swing-arena">
+                <div id="racket-visual">🎾</div>
+                <h3 id="swing-status">Raket Siap</h3>
+                <p id="swing-detail" style="margin-bottom: 0; font-size: 0.95rem;">Ayunkan HP untuk memukul bola!</p>
+            </div>
+        </div>
+
+        <!-- 3. TAMPILAN HP (CLIENT) -->
+        <div id="mobile-view" class="hidden">
+            <div class="status-pill">● Mode Kontroler HP</div>
+            
+            <!-- Form Gabung Room -->
+            <div id="join-form">
+                <h2>Gabung ke Layar TV</h2>
+                <p>Masukkan nama dan kode room yang tampil di TV, atau scan QR Code.</p>
+                
+                <input type="text" id="player-name" placeholder="Nama Pemain (Contoh: Budi)" maxlength="15"><br>
+                <input type="text" id="room-input" placeholder="Kode Room (Contoh: TENIS-1234)" style="text-transform: uppercase;"><br>
+                
+                <div class="btn-group">
+                    <button class="btn-tv" onclick="connectToTV()">Masuk Room</button>
+                    <button class="btn-hp" onclick="toggleScanner()">📷 Scan QR Code</button>
+                </div>
+                <div id="reader" class="hidden"></div>
+            </div>
+
+            <!-- Tampilan Kontroler Setelah Terhubung -->
+            <div id="controller-active" class="hidden">
+                <h2 id="assigned-role" style="color: #66bb6a;">Terhubung!</h2>
+                <p>⚠️ Genggam HP dengan erat agar tidak terlepas saat diayunkan.</p>
+                
+                <button id="btn-sensor" class="btn-warning" onclick="enableSensors()">Aktifkan Sensor Raket</button>
+                
+                <div id="sensor-ready-box" class="hidden" style="margin-top: 20px; padding: 20px; background: rgba(255,255,255,0.06); border-radius: 14px;">
+                    <div style="font-size: 3rem; margin-bottom: 10px;">🏸</div>
+                    <h3 style="color: #ffd54f;">Sensor Gerak Aktif!</h3>
+                    <p style="margin-bottom: 10px;">Ayunkan HP ke depan seperti memukul bola tenis.</p>
+                    <div id="sensor-debug" style="font-size: 0.85rem; color: #90a4ae;">Menunggu ayunan...</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+<script>
+    let peer = null;
+    let conn = null;
+    let players = [];
+    let html5QrCode = null;
+    let isScannerRunning = false;
+    let myPlayerNumber = 1;
+    let myPlayerName = "Pemain";
+
+    // Efek suara pukulan tenis sederhana menggunakan Web Audio API (tanpa file mp3 eksternal)
+    function playHitSound(power) {
+        try {
+            const ctx = new (window.AudioContext || window.webkitAudioContext)();
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'triangle';
+            // Nada lebih tinggi jika pukulan lebih keras
+            const freq = Math.min(600, 180 + (power * 8));
+            osc.frequency.setValueAtTime(freq, ctx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(60, ctx.currentTime + 0.15);
+            
+            gain.gain.setValueAtTime(0.5, ctx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.15);
+            
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start();
+            osc.stop(ctx.currentTime + 0.15);
+        } catch (e) {
+            console.log("Audio belum diizinkan browser");
+        }
+    }
+
+    // Cek otomatis jika HP membuka halaman dari hasil scan QR Code (?room=TENIS-XXXX)
+    window.addEventListener('DOMContentLoaded', () => {
+        const urlParams = new URLSearchParams(window.location.search);
+        const roomFromUrl = urlParams.get('room');
+        if (roomFromUrl) {
+            startMobile();
+            document.getElementById('room-input').value = roomFromUrl.toUpperCase();
+        }
+    });
+
+    // ================= LOGIKA TV (HOST) =================
+    function startTV() {
+        document.getElementById('role-selection').classList.add('hidden');
+        document.getElementById('tv-view').classList.remove('hidden');
+
+        // Buat kode room 4 digit acak
+        const randomNum = Math.floor(1000 + Math.random() * 9000);
+        const roomId = `TENIS-${randomNum}`;
+
+        peer = new Peer(roomId);
+
+        peer.on('open', (id) => {
+            document.getElementById('room-code-display').innerText = id;
+            
+            // Generate QR Code yang berisi URL halaman + parameter ?room=KODE
+            const baseUrl = window.location.href.split('?')[0];
+            const joinUrl = `${baseUrl}?room=${id}`;
+            
+            document.getElementById("qrcode").innerHTML = "";
+            new QRCode(document.getElementById("qrcode"), {
+                text: joinUrl,
+                width: 180,
+                height: 180,
+                colorDark: "#0f151d",
+                colorLight: "#ffffff"
+            });
+        });
+
+        peer.on('error', (err) => {
+            alert("Koneksi PeerJS bermasalah: " + err.type);
+        });
+
+        // Terima koneksi masuk dari HP
+        peer.on('connection', (connection) => {
+            connection.on('data', (data) => {
+                if (data.type === 'JOIN') {
+                    const playerNumber = players.length + 1;
+                    const cleanName = data.name || `Player ${playerNumber}`;
+                    
+                    players.push({
+                        peerId: connection.peer,
+                        number: playerNumber,
+                        name: cleanName
+                    });
+                    
+                    updatePlayerListTV();
+                    
+                    // Kirim konfirmasi nomor pemain ke HP
+                    connection.send({
+                        type: 'WELCOME',
+                        playerNumber: playerNumber,
+                        assignedName: cleanName
+                    });
+                }
+
+                if (data.type === 'SWING') {
+                    triggerTVSwingEffect(data.playerNumber, data.name, data.power, data.swingType);
+                }
+            });
+        });
+    }
+
+    function updatePlayerListTV() {
+        const listEl = document.getElementById('player-list');
+        listEl.innerHTML = '';
+        players.forEach(p => {
+            listEl.innerHTML += `
+                <div class="player-card">
+                    <span>🎾 <strong>Player ${p.number}</strong> — ${p.name}</span>
+                    <span class="badge">Siap</span>
+                </div>
+            `;
+        });
+    }
+
+    function triggerTVSwingEffect(playerNum, name, power, swingType) {
+        const visual = document.getElementById('racket-visual');
+        const status = document.getElementById('swing-status');
+        const detail = document.getElementById('swing-detail');
+
+        playHitSound(power);
+
+        visual.classList.add('swing-hit');
+        status.innerText = `💥 Player ${playerNum} (${name}) MEMUKUL!`;
+        status.style.color = '#ffb74d';
+        detail.innerText = `Jenis Pukulan: ${swingType} | Kekuatan: ${power}`;
+
+        setTimeout(() => {
+            visual.classList.remove('swing-hit');
+            status.innerText = 'Raket Siap';
+            status.style.color = '#ffffff';
+        }, 450);
+    }
+
+    // ================= LOGIKA HP (CLIENT) =================
+    function startMobile() {
+        document.getElementById('role-selection').classList.add('hidden');
+        document.getElementById('mobile-view').classList.remove('hidden');
+        if (!peer) {
+            peer = new Peer();
+        }
+    }
+
+    function toggleScanner() {
+        const readerEl = document.getElementById('reader');
+        if (isScannerRunning) {
+            html5QrCode.stop().then(() => {
+                readerEl.classList.add('hidden');
+                isScannerRunning = false;
+            });
+            return;
+        }
+
+        readerEl.classList.remove('hidden');
+        html5QrCode = new Html5Qrcode("reader");
+        html5QrCode.start(
+            { facingMode: "environment" },
+            { fps: 10, qrbox: { width: 220, height: 220 } },
+            (decodedText) => {
+                try {
+                    const parsedUrl = new URL(decodedText);
+                    const roomParam = parsedUrl.searchParams.get('room');
+                    document.getElementById('room-input').value = (roomParam || decodedText).toUpperCase();
+                } catch {
+                    document.getElementById('room-input').value = decodedText.toUpperCase();
+                }
+                
+                html5QrCode.stop().then(() => {
+                    readerEl.classList.add('hidden');
+                    isScannerRunning = false;
+                    connectToTV();
+                });
+            },
+            () => {} // Abaikan error frame scan kosong
+        ).then(() => {
+            isScannerRunning = true;
+        }).catch(err => {
+            alert("Gagal mengakses kamera. Pastikan izin kamera aktif dan menggunakan HTTPS.");
+        });
+    }
+
+    function connectToTV() {
+        const roomCode = document.getElementById('room-input').value.trim().toUpperCase();
+        const inputName = document.getElementById('player-name').value.trim();
+
+        if (!roomCode) {
+            alert("Silakan masukkan Kode Room atau Scan QR Code terlebih dahulu!");
+            return;
+        }
+
+        conn = peer.connect(roomCode);
+
+        conn.on('open', () => {
+            conn.send({
+                type: 'JOIN',
+                name: inputName
+            });
+        });
+
+        conn.on('data', (data) => {
+            if (data.type === 'WELCOME') {
+                myPlayerNumber = data.playerNumber;
+                myPlayerName = data.assignedName;
+
+                document.getElementById('join-form').classList.add('hidden');
+                document.getElementById('controller-active').classList.remove('hidden');
+                document.getElementById('assigned-role').innerText = `Player ${myPlayerNumber} (${myPlayerName})`;
+            }
+        });
+
+        conn.on('error', () => {
+            alert("Gagal terhubung ke TV. Pastikan Kode Room benar.");
+        });
+    }
+
+    // ================= SENSOR GERAKAN HP =================
+    function enableSensors() {
+        // Izin wajib untuk Safari iOS 13+
+        if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+            DeviceMotionEvent.requestPermission()
+                .then(response => {
+                    if (response === 'granted') {
+                        startListeningMotion();
+                    } else {
+                        alert("Izin sensor gerak ditolak. Game membutuhkan sensor gerak untuk memukul.");
+                    }
+                })
+                .catch(console.error);
+        } else {
+            startListeningMotion();
+        }
+    }
+
+    let lastSwingTime = 0;
+    function startListeningMotion() {
+        document.getElementById('btn-sensor').classList.add('hidden');
+        document.getElementById('sensor-ready-box').classList.remove('hidden');
+
+        window.addEventListener('devicemotion', (event) => {
+            const acc = event.acceleration || event.accelerationIncludingGravity;
+            if (!acc) return;
+
+            const x = acc.x || 0;
+            const y = acc.y || 0;
+            const z = acc.z || 0;
+
+            // Hitung total kekuatan akselerasi ayunan
+            const totalForce = Math.sqrt(x * x + y * y + z * z);
+
+            // Ambang batas ayunan (threshold 18 m/s^2) dengan jeda cooldown 500ms
+            if (totalForce > 18 && (Date.now() - lastSwingTime > 500)) {
+                lastSwingTime = Date.now();
+
+                // Deteksi arah pukulan sederhana berdasarkan sumbu X
+                const swingType = x >= 0 ? "Forehand" : "Backhand";
+                const powerScore = Math.round(totalForce);
+
+                // Berikan efek getar di HP saat memukul
+                if (navigator.vibrate) {
+                    navigator.vibrate(120);
+                }
+
+                document.getElementById('sensor-debug').innerText = `Terakhir memukul: ${swingType} (Kekuatan: ${powerScore})`;
+
+                // Kirim sinyal ayunan ke layar TV
+                if (conn && conn.open) {
+                    conn.send({
+                        type: 'SWING',
+                        playerNumber: myPlayerNumber,
+                        name: myPlayerName,
+                        power: powerScore,
+                        swingType: swingType
+                    });
+                }
+            }
+        });
+    }
+</script>
+</body>
+</html>
